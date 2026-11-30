@@ -66,7 +66,7 @@ impl Day {
     }
 
     /// Converts the [`Day`] into an [`u8`].
-    pub fn into_inner(self) -> u8 {
+    pub fn as_u8(self) -> u8 {
         self.0
     }
 

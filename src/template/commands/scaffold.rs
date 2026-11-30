@@ -53,7 +53,7 @@ pub fn handle(day: Day, overwrite: bool) {
 
     match file.write_all(
         template
-            .replace("%DAY_NUMBER%", &day.into_inner().to_string())
+            .replace("%DAY_NUMBER%", &day.as_u8().to_string())
             .as_bytes(),
     ) {
         Ok(()) => {
