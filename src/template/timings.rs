@@ -272,7 +272,7 @@ mod tests {
         use crate::{
             day,
             template::{
-                LAST_DAY,
+                day::Day,
                 timings::{Timing, Timings},
             },
         };
@@ -309,14 +309,14 @@ mod tests {
         fn handles_last_day_without_part_two() {
             let timings = Timings {
                 data: vec![Timing {
-                    day: day!(LAST_DAY),
+                    day: Day::LAST,
                     part_1: Some("1ms".into()),
                     part_2: None,
                     total_nanos: 1_000_000_000_f64,
                 }],
             };
 
-            assert!(timings.is_day_complete(day!(LAST_DAY)));
+            assert!(timings.is_day_complete(Day::LAST));
         }
 
         #[test]

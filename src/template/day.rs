@@ -1,3 +1,11 @@
+//! Helpers for the advent of code day number.
+//!
+//! # Day range support
+//!
+//! The type [`Day`] represent day number for the current Advent Of Code event (defined by the `AOC_YEAR` environnement variable in `.cargo/config.toml`).
+//! Since 2025 [the number of day of the Advent Of Code change from 25 to 12](https://adventofcode.com/2025/about#faq_num_days),
+//! to represent that the valid range of value for [`Day`] change based on the environment variable `AOC_YEAR`.
+
 use std::error::Error;
 use std::fmt::Display;
 use std::str::FromStr;
@@ -8,7 +16,24 @@ use chrono::{Datelike, FixedOffset, Utc};
 #[cfg(feature = "today")]
 const SERVER_UTC_OFFSET: i32 = -5;
 
-/// A valid day number of advent (i.e. an integer in range 1 to [`LAST_DAY`]).
+/// The AOC year provided by the environment variable `AOC_YEAR`
+/// or [`None`] if the variable is not defined.
+const AOC_YEAR: Option<u16> = {
+    // CONST-HACK: `Option::map` is not const stable yet.
+    match option_env!("AOC_YEAR") {
+        Some(year) => Some(match u16::from_str_radix(year, 10) {
+            Ok(year) => year,
+            Err(_) => {
+                panic!("the `AOC_YEAR` env variable was expected to contains a valid integer")
+            }
+        }),
+        None => None,
+    }
+};
+
+/// A valid day number of advent.
+///
+/// See [this module docs][self] for more information.
 ///
 /// # Display
 /// This value displays as a two digit number.
@@ -21,34 +46,20 @@ const SERVER_UTC_OFFSET: i32 = -5;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Day(u8);
 
-/// The last day of advent for the configured `AOC_YEAR`.
-///
-/// Since 2025, advent of code has 12 days. Before that, it had 25.
-/// Defaults to 12 if `AOC_YEAR` is not set at compile time.
-pub const LAST_DAY: u8 = match option_env!("AOC_YEAR") {
-    Some(year) if parse_year(year) < 2025 => 25,
-    _ => 12,
-};
-
-/// Parses a year in a const context. Non-digit characters are ignored.
-const fn parse_year(s: &str) -> u16 {
-    let bytes = s.as_bytes();
-    let mut year: u16 = 0;
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i].is_ascii_digit() {
-            year = year * 10 + (bytes[i] - b'0') as u16;
-        }
-        i += 1;
-    }
-    year
-}
-
 impl Day {
+    /// The last day of advent of the current advent of code event.
+    ///
+    /// See [this module docs][self] for more information.
+    pub const LAST: Self = Self(match AOC_YEAR {
+        Some(..2025) => 25,
+        Some(2025..) => 12,
+        None => 12,
+    });
+
     /// Creates a [`Day`] from the provided value if it's in the valid range,
     /// returns [`None`] otherwise.
     pub const fn new(day: u8) -> Option<Self> {
-        if day == 0 || day > LAST_DAY {
+        if day == 0 || day > Self::LAST.0 {
             return None;
         }
         Some(Self(day))
@@ -59,20 +70,24 @@ impl Day {
         self.0
     }
 
+    /// Returns whether the current day has a part two.
+    ///
+    /// The last day of each Advent Of Code event don't have a part two.
     pub fn has_part_two(self) -> bool {
-        self.0 != LAST_DAY
+        self != Self::LAST
     }
 }
 
 #[cfg(feature = "today")]
 impl Day {
-    /// Returns the current day if it's between the 1st and the 12th of december, `None` otherwise.
-    /// Accepts days up to the 25th if the Year is before 2025.
+    /// Returns the current day if it's a Advent Of Code day of [`None`] otherwise.
+    ///
+    /// See [this module docs][self] for more information.
     pub fn today() -> Option<Self> {
         let offset = FixedOffset::east_opt(SERVER_UTC_OFFSET * 3600)?;
         let today = Utc::now().with_timezone(&offset);
-        if today.month() == 12 && today.day() <= u32::from(LAST_DAY) {
-            Self::new(u8::try_from(today.day()).ok()?)
+        if today.month() == 12 {
+            u8::try_from(today.day()).ok().and_then(Day::new)
         } else {
             None
         }
@@ -86,14 +101,30 @@ impl Display for Day {
 }
 
 impl PartialEq<u8> for Day {
+    #[inline]
     fn eq(&self, other: &u8) -> bool {
         self.0.eq(other)
     }
 }
 
 impl PartialOrd<u8> for Day {
+    #[inline]
     fn partial_cmp(&self, other: &u8) -> Option<std::cmp::Ordering> {
         self.0.partial_cmp(other)
+    }
+}
+
+impl PartialEq<Day> for u8 {
+    #[inline]
+    fn eq(&self, other: &Day) -> bool {
+        self.eq(&other.0)
+    }
+}
+
+impl PartialOrd<Day> for u8 {
+    #[inline]
+    fn partial_cmp(&self, other: &Day) -> Option<std::cmp::Ordering> {
+        self.partial_cmp(&other.0)
     }
 }
 
@@ -116,7 +147,7 @@ impl Error for DayFromStrError {}
 
 impl Display for DayFromStrError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "expecting a day number between 1 and {LAST_DAY}")
+        write!(f, "expecting a day number between 1 and {}", Day::LAST.0)
     }
 }
 
@@ -143,10 +174,10 @@ impl Iterator for AllDays {
     type Item = Day;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.current > LAST_DAY {
+        if self.current > Day::LAST {
             return None;
         }
-        // NOTE: the iterator starts at 1 and we have verified that the value is not above `LAST_DAY`.
+        // NOTE: the iterator starts at 1 and we have verified that the value is not above `Day::LAST`.
         let day = Day(self.current);
         self.current += 1;
 
@@ -172,7 +203,7 @@ macro_rules! day {
 
 #[cfg(all(test, feature = "test_lib"))]
 mod tests {
-    use super::{Day, LAST_DAY, all_days, parse_year};
+    use super::{Day, all_days};
 
     #[test]
     fn all_days_iterator() {
@@ -190,7 +221,7 @@ mod tests {
         assert_eq!(iter.next(), Some(Day(10)));
         assert_eq!(iter.next(), Some(Day(11)));
         assert_eq!(iter.next(), Some(Day(12)));
-        if LAST_DAY > 12 {
+        if Day::LAST > 12 {
             assert_eq!(iter.next(), Some(Day(13)));
             assert_eq!(iter.next(), Some(Day(14)));
             assert_eq!(iter.next(), Some(Day(15)));
@@ -211,14 +242,8 @@ mod tests {
     #[test]
     fn has_part_two() {
         assert!(Day(1).has_part_two());
-        assert!(Day(LAST_DAY - 1).has_part_two());
-        assert!(!Day(LAST_DAY).has_part_two());
-    }
-
-    #[test]
-    fn parse_year_const() {
-        assert_eq!(parse_year("2024"), 2024);
-        assert_eq!(parse_year("2025"), 2025);
+        assert!(Day(Day::LAST.0 - 1).has_part_two());
+        assert!(!Day::LAST.has_part_two());
     }
 }
 
