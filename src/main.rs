@@ -134,7 +134,7 @@ fn main() {
                         eprintln!(
                             "`today` command can only be run between the 1st and \
                             the {}th of december. Please use `scaffold` with a specific day.",
-                            advent_of_code::template::LAST_DAY
+                            advent_of_code::template::Day::LAST.as_u8()
                         );
                         process::exit(1)
                     }
